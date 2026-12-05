@@ -951,7 +951,7 @@ $('form').addEventListener('submit',e=>{
 /* ---------- guardado: este dispositivo + nube (Supabase) ---------- */
 const CFG=window.BESTIARIO_CONFIG||{};
 const NUBE=!!(CFG.supabaseUrl&&CFG.supabaseAnonKey&&window.supabase&&!/TU-PROYECTO|PEGA-AQUI/.test(CFG.supabaseUrl+CFG.supabaseAnonKey));
-let sb=null,uid=null,correo=null,escribiendo=false,pendiente=false,temporizador=null,correoPend='';
+let forzar=false,sb=null,uid=null,correo=null,escribiendo=false,pendiente=false,temporizador=null,correoPend='';
 function estado(t){$('estado').textContent=t}
 function guardar(){
   S.actualizado=Date.now();
@@ -961,31 +961,90 @@ function guardar(){
   estado('Guardando…');
   clearTimeout(temporizador);temporizador=setTimeout(()=>{temporizador=null;volcar()},700);
 }
+/* Sincronización con fusión: en vez de que "gane" un dispositivo entero, se combinan los golpes de los dos.
+   BASEKEY guarda la última versión que este dispositivo vio en la nube; con ella se sabe qué cambió en cada lado. */
+const BASEKEY='bestiario.base';
+const copia=o=>JSON.parse(JSON.stringify(o));
+function leerBase(){try{const x=JSON.parse(localStorage.getItem(BASEKEY));return x&&x.data?x:null}catch(e){return null}}
+function fijarBase(a,data){try{localStorage.setItem(BASEKEY,JSON.stringify({a,data}))}catch(e){}}
+function fusionNum(b,l,n,hayBase){l=l||0;n=n||0;return hayBase?Math.max(0,r2(n+l-(b||0))):Math.max(l,n)}
+function fusionDias(b,l,n,hayBase){
+  b=b||{};l=l||{};n=n||{};const out={};
+  for(const k of new Set([...Object.keys(l),...Object.keys(n)])){const v=fusionNum(b[k],l[k],n[k],hayBase);if(v>0)out[k]=v}
+  return out;
+}
+function fusionHist(b,l,n,hayBase){
+  const id=h=>h.t+'|'+h.n+'|'+h.d,B=new Set((b||[]).map(id)),L=new Set((l||[]).map(id)),N=new Set((n||[]).map(id));
+  const m=new Map();for(const h of [...(n||[]),...(l||[])])m.set(id(h),h);
+  return [...m.values()].filter(h=>!hayBase||!B.has(id(h))||(L.has(id(h))&&N.has(id(h)))).sort((x,y)=>x.t-y.t).slice(-40);
+}
+const SIN_META=['dias','dano','hist','caidoEn'];
+function meta(r){const o={};for(const k in r)if(!SIN_META.includes(k))o[k]=r[k];return JSON.stringify(o)}
+function fusionRival(b,l,n){
+  const hay=!!b,r=copia(hay&&meta(l)!==meta(b)?l:n);
+  r.dias=fusionDias(b&&b.dias,l.dias,n.dias,hay);
+  r.hist=fusionHist(b&&b.hist,l.hist,n.hist,hay);
+  if(r.tipo==='jefe'){r.dano=fusionNum(b&&b.dano,l.dano,n.dano,hay);r.caidoEn=restante(r)>0?null:(l.caidoEn||n.caidoEn||hoy())}
+  return r;
+}
+function fusionar(b,l,n){
+  const out=copia(n),hay=!!b,mapa=x=>Object.fromEntries(((x&&x.rivales)||[]).map(r=>[r.id,r]));
+  const B=mapa(b),L=mapa(l),N=mapa(n),ids=[...new Set([...(n.rivales||[]).map(r=>r.id),...(l.rivales||[]).map(r=>r.id)])];
+  out.rivales=[];
+  for(const id of ids){
+    const bb=B[id],ll=L[id],nn=N[id];
+    if(!ll||!nn){if(hay&&bb)continue;out.rivales.push(copia(ll||nn));continue} // borrado en un lado, o nuevo en un lado
+    out.rivales.push(fusionRival(bb,ll,nn));
+  }
+  if(l.heroe||n.heroe){
+    const h=copia(!n.heroe||(l.heroe&&(l.heroe.ultimo||0)>=(n.heroe.ultimo||0))?l.heroe:n.heroe);
+    if(l.heroe&&n.heroe&&(l.heroe.victorias!=null||n.heroe.victorias!=null))h.victorias=fusionNum(b&&b.heroe&&b.heroe.victorias,l.heroe.victorias,n.heroe.victorias,hay&&!!(b&&b.heroe));
+    out.heroe=h;
+  }
+  const nem=new Map();for(const x of (n.nemesis||[]))nem.set(x.desde,x);
+  const bn=new Map(((b&&b.nemesis)||[]).map(x=>[x.desde,JSON.stringify(x)]));
+  for(const x of (l.nemesis||[]))if(!hay||bn.get(x.desde)!==JSON.stringify(x))nem.set(x.desde,x);
+  out.nemesis=[...nem.values()].sort((x,y)=>x.desde<y.desde?-1:1);
+  for(const k in l)if(!['rivales','heroe','nemesis','actualizado'].includes(k)&&(!hay||JSON.stringify(l[k])!==JSON.stringify(b[k])))out[k]=copia(l[k]);
+  return out;
+}
+async function sincronizar(intento){
+  const t0=S.actualizado||0;
+  const {data,error}=await sb.from('bestiario').select('data,actualizado').eq('user_id',uid).maybeSingle();
+  if(error)throw error;
+  if((S.actualizado||0)!==t0){pendiente=true;return} // tocaste algo mientras llegaba la respuesta: se repite
+  const base=leerBase(),nubeA=data?Number(data.actualizado)||0:-1,hayNube=!!(data&&data.data);
+  const localCambio=!base||t0!==base.a,nubeCambio=hayNube&&(!base||nubeA!==base.a);
+  let cambio=false;
+  if(forzar){forzar=false;S.actualizado=Math.max(Date.now(),nubeA+1)}
+  else if(nubeCambio&&!localCambio){cambio=true;S=data.data;if(!Array.isArray(S.rivales))S.rivales=[]}
+  else if(nubeCambio&&localCambio){
+    cambio=true;S=fusionar(base&&base.data,S,data.data);
+    if(JSON.stringify(S.rivales)===JSON.stringify(data.data.rivales)&&JSON.stringify(S.heroe)===JSON.stringify(data.data.heroe)&&JSON.stringify(S.nemesis)===JSON.stringify(data.data.nemesis))S=data.data;
+    else S.actualizado=Math.max(Date.now(),nubeA+1);
+  }
+  if(cambio){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(!document.querySelector('.capa.on'))render()}
+  const subir=!hayNube?(S.rivales.length||S.heroe):(S.actualizado||0)!==nubeA;
+  if(!subir){fijarBase(nubeA,copia(S));estado('Sincronizado ✓');return}
+  const enviado=copia(S),fila={user_id:uid,data:enviado,actualizado:enviado.actualizado||Date.now(),updated_at:new Date().toISOString()};
+  const r=hayNube||data?await sb.from('bestiario').update(fila).eq('user_id',uid).eq('actualizado',nubeA).select('actualizado')
+                       :await sb.from('bestiario').insert(fila).select('actualizado');
+  if(r.error)throw r.error;
+  if(!r.data||!r.data.length){if(intento<3)return sincronizar(intento+1);throw new Error('conflicto')} // otro dispositivo escribió justo ahora
+  fijarBase(fila.actualizado,enviado);
+  estado('Sincronizado ✓');
+}
 async function volcar(){
   if(!uid)return;
   if(escribiendo){pendiente=true;return}
   escribiendo=true;pendiente=false;
-  try{
-    const {error}=await sb.from('bestiario').upsert({user_id:uid,data:S,actualizado:S.actualizado||Date.now(),updated_at:new Date().toISOString()});
-    estado(error?'Sin conexión · guardado en este dispositivo':'Sincronizado ✓');
-  }catch(e){estado('Sin conexión · guardado en este dispositivo')}
+  try{await sincronizar(0)}catch(e){estado('Sin conexión · guardado en este dispositivo')}
   escribiendo=false;
-  if(pendiente)volcar();
+  if(pendiente){pendiente=false;volcar()}
 }
 async function traer(){
-  if(!uid||escribiendo||temporizador)return;
-  try{
-    const {data,error}=await sb.from('bestiario').select('data,actualizado').eq('user_id',uid).maybeSingle();
-    if(error)return estado('Sin conexión · usando lo de este dispositivo');
-    const nube=data?Number(data.actualizado)||0:-1,local=S.actualizado||0;
-    if(data&&data.data&&nube>local){
-      S=data.data;if(!Array.isArray(S.rivales))S.rivales=[];
-      try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
-      if(!document.querySelector('.capa.on'))render();
-      estado('Sincronizado ✓');
-    }else if(local>nube&&(S.rivales.length||S.heroe))volcar();
-    else estado('Sincronizado ✓');
-  }catch(e){estado('Sin conexión · usando lo de este dispositivo')}
+  if(!uid||temporizador)return;
+  volcar();
 }
 function sesion(s){
   const antes=uid;
@@ -1082,7 +1141,7 @@ $('cu-archivo').addEventListener('change',async e=>{
     const x=JSON.parse(await f.text());
     if(!x||!Array.isArray(x.rivales))throw 0;
     if((S.rivales.length||S.heroe)&&!confirm('Esto reemplaza lo que tienes ahora en el Bestiario. ¿Seguir?'))return;
-    S=x;guardar();$('cu-error').textContent='';$('capa-cuenta').classList.remove('on');
+    S=x;forzar=true;guardar();$('cu-error').textContent='';$('capa-cuenta').classList.remove('on');
   }catch(_){$('cu-error').textContent='Ese archivo no parece un respaldo del Bestiario.'}
 });
 conectar();
