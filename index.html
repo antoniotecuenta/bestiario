@@ -77,15 +77,17 @@ h1 span{color:var(--blood2)}
 .g.otro{border-color:var(--line);background:transparent;color:var(--dim)}
 .otro-form{display:none;gap:8px;margin-top:10px}
 .otro-form.on{display:flex}
+.otro-form select{background:#120e0d;border:1px solid var(--line);border-radius:10px;padding:9px 8px;font-family:var(--mono);font-size:13px;color:var(--paper)}
 .otro-form input{flex:1;min-width:0;background:#120e0d;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-family:var(--mono);font-size:15px}
 
 .racha{display:flex;align-items:center;justify-content:space-between;margin-top:14px;gap:10px}
-.dias{display:flex;gap:4px}
-.dia{width:13px;height:13px;border-radius:3px;background:#251c18;border:1px solid #33271f}
+.dias{display:flex;gap:4px;flex:1 1 auto;min-width:0;overflow:hidden;padding:2px}
+.dia{flex:0 1 13px;min-width:5px;height:13px;border-radius:3px;background:#251c18;border:1px solid #33271f}
 .dia.parcial{background:#5a2018;border-color:#6a2a20}
 .dia.ganado{background:var(--blood2);border-color:var(--blood2)}
+.dia.hueco{background:var(--blood2);border-color:var(--blood2);opacity:.32}
 .dia.hoy{outline:1px solid var(--gold);outline-offset:1px}
-.racha-n{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
+.racha-n{flex:0 0 auto;font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
 .racha-n b{color:var(--gold);font-weight:500}
 
 .acciones{display:none;gap:6px;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);flex-wrap:wrap}
@@ -110,9 +112,11 @@ h1 span{color:var(--blood2)}
 .heroe.curado{animation:curado .6s}
 @keyframes curado{0%{box-shadow:0 0 0 0 #4f9cffaa}100%{box-shadow:0 0 0 14px #4f9cff00}}
 .heroe.caido-h .sprite svg{animation:none;filter:grayscale(1) brightness(.6);transform:rotate(-90deg) translateX(-6px)}
-.heroe .victorias{position:absolute;right:62px;top:22px;text-align:center;line-height:1}
+.heroe .quien{flex:1;min-width:0}.heroe .quien .nombre{overflow-wrap:break-word;hyphens:auto;font-size:clamp(20px,6.4vw,26px)}
+.heroe .victorias{flex:0 0 auto;align-self:flex-start;margin-top:4px;text-align:center;line-height:1}
+.heroe .victorias+.menu-btn{margin-left:0}
 .heroe .vn{display:block;font-family:'Press Start 2P',monospace;font-size:20px;color:var(--gold);text-shadow:0 2px 0 #5a3f10}
-.heroe .vt{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-top:6px}
+.heroe .vt{display:block;font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin-top:6px}
 .heroe.gana .vn{animation:sube-v .7s steps(4)}
 @keyframes sube-v{0%{transform:scale(1.8);color:#fff}100%{transform:none}}
 .xp{margin-top:12px}
@@ -518,11 +522,11 @@ function heroeHTML(){
   const SB=setBatalla(),peligroH=D0(SB),D=diasBatalla(),mejor=mejorRachaDe(setBatalla()),L=nivelDe(D),base=umbral(L),sig=umbral(L+1),xp=(D-base)/(sig-base)*100;
   return `<article class="card heroe ${pct<=25?'bajo':''} ${caido?'caido-h':''} ${L>=7?'aura':''}" id="heroe-card"><div class="flash"></div>
     <div class="top"><div class="sprite">${spriteSVG(heroeSprite(L))}</div>
-      <div><div class="nombre">${esc(h.nombre)}${caido?'<span class="ko">K.O.</span>':''}</div><div class="tipo">Nivel ${L} · ${rangoDe(L)}</div></div>
+      <div class="quien"><div class="nombre">${esc(h.nombre)}${caido?'<span class="ko">K.O.</span>':''}</div><div class="tipo">Nivel ${L} · ${rangoDe(L)}</div></div>
+      <div class="victorias"><span class="vn">${victoriasDe(h)}</span><span class="vt">${victoriasDe(h)===1?'victoria':'victorias'}</span></div>
       <button class="menu-btn" data-act="heroe-editar" aria-label="Ajustes del personaje">⋯</button></div>
     <div class="vida"><div class="barra"><div class="relleno" style="width:${pct}%"></div></div>
       <div class="nums"><span>Vida <b>${Math.ceil(pct)} %</b></span><span>Meta cumplida +${CURA_META} · victoria +${CURA_VICTORIA}</span></div></div>
-    <div class="victorias"><span class="vn">${victoriasDe(h)}</span><span class="vt">${victoriasDe(h)===1?'victoria':'victorias'}</span></div>
     ${nemesisLinea()}
     ${peligroH?`<p class="alerta-racha">Ayer no venciste a nadie. Si hoy tampoco, tu racha vuelve a cero.</p>`:''}
     <div class="xp"><div class="xp-barra"><div style="width:${xp}%"></div></div><div class="xp-t">${D} ${D===1?'día':'días'} de batalla en racha · nivel ${L+1} a los ${sig}${mejor>D?` · récord ${mejor}`:''}</div></div>
@@ -620,9 +624,12 @@ function metaHTML(r){
   else if(r.cuotaFija>0)ls.push(`Cuota fija: <b>${fmt(r.cuotaFija)} ${esc(r.unidad)}</b> al día`);
   return ls.length?`<div class="meta-l">${ls.join('<br>')}</div>`:'';
 }
+// Día fallado entre dos días cumplidos (el fallo que la racha perdona): rojo opaco.
+function hueco(ok,i){return i>0&&ok(claveDia(i+1))&&ok(claveDia(i-1))}
 function rachaJefeHTML(r){
   if(!tieneGuardia(r))return '';
-  let d='';for(let i=13;i>=0;i--){const k=claveDia(i),q=cuota(r,k),x=(r.dias||{})[k]||0;d+=`<span class="dia ${q>0&&x>=q?'ganado':x>0?'parcial':''} ${i===0?'hoy':''}" title="${k}"></span>`}
+  const ok=k=>{const q=cuota(r,k);return q>0&&((r.dias||{})[k]||0)>=q};
+  let d='';for(let i=13;i>=0;i--){const k=claveDia(i),x=(r.dias||{})[k]||0;d+=`<span class="dia ${ok(k)?'ganado':hueco(ok,i)?'hueco':x>0?'parcial':''} ${i===0?'hoy':''}" title="${k}"></span>`}
   return `<div class="racha"><div class="dias">${d}</div><div class="racha-n">Racha <b>${rachaJefe(r)}</b></div></div>${enPeligro(k=>guardiaVencida(r,k))?'<p class="riesgo">Ayer la guardia te ganó. Hoy no puedes fallar.</p>':''}`;
 }
 function racha(r){return rachaFlex(k=>danoDe(r,k)>=vidaDia(r,k))}
@@ -668,20 +675,20 @@ function spriteSVG(sp0,etapa){
 function etapaDe(r){if(r.tipo==='jefe'&&r.caidoEn)return 2;const p=restante(r)/vidaHoy(r);return p>0.6?0:p>0.25?1:2}
 const sprite=r=>spriteSVG(spriteDe(r),etapaDe(r));
 
-function golpear(id,n,el){
+function golpear(id,n,el,dia){
   const r=S.rivales.find(x=>x.id===id);if(!r||!(n>0))return;
   if(r.tipo==='jefe'&&r.caidoEn)return;
-  const k0=hoy(),meta=metaCura(r,k0),avAntes=(r.dias||{})[k0]||0;
-  const antes=restante(r),k=k0,vBase=S.heroe?victoriasDe(S.heroe):0,dBase=diasBatalla(),gAntes=tieneGuardia(r)&&!guardiaVencida(r,k);
+  const k0=dia||hoy(),esHoy=k0===hoy(),meta=metaCura(r,k0),avAntes=(r.dias||{})[k0]||0;
+  const antes=esHoy||r.tipo==='jefe'?restante(r):r2(vidaDia(r,k0)-avAntes),k=k0,vBase=S.heroe?victoriasDe(S.heroe):0,dBase=diasBatalla(),gAntes=tieneGuardia(r)&&!guardiaVencida(r,k);
   if(r.tipo==='diario'){r.dias=r.dias||{};r.dias[k]=r2((r.dias[k]||0)+n);podar(r)}
   else{r.dano=r2((r.dano||0)+n);r.dias=r.dias||{};r.dias[k]=r2((r.dias[k]||0)+n);podar(r)}
   r.hist=(r.hist||[]).concat({t:Date.now(),n:n,d:k}).slice(-40);
-  const despues=restante(r);
+  const despues=esHoy||r.tipo==='jefe'?restante(r):r2(vidaDia(r,k)-((r.dias||{})[k]||0));
   if(antes>0&&despues<=0&&r.tipo==='jefe')r.caidoEn=k;
   const cayoGuardia=gAntes&&guardiaVencida(r,k)&&despues>0;
   const gano=(antes>0&&despues<=0)||cayoGuardia;
   const cura=curaPorAvance(meta,avAntes,(r.dias||{})[k]||0)+(gano?CURA_VICTORIA:0);
-  const res=S.heroe?curarHeroe(cura):null;
+  const res=S.heroe&&esHoy?curarHeroe(cura):null;
   if(S.heroe&&gano){{const dN=diasBatalla();if(nivelDe(dN)>nivelDe(dBase))subidaPendiente=nivelDe(dN)}S.heroe.victorias=vBase+1;r.hist[r.hist.length-1].v=1}
   if(res)r.hist[r.hist.length-1].c=res.cura;
   guardar();
@@ -796,7 +803,7 @@ function render(){
       ${guardiaHTML(r)}
       <p class="burla ${b.g?'ganada':''} ${b.b?'suya':''}">${esc(b.t)}</p>
       <div class="golpes">${(r.golpes||[]).map(g=>`<button class="g" data-act="golpe" data-n="${g}"><small>golpe</small>${fmt(g)} ${esc(r.unidad)}</button>`).join('')}<button class="g otro" data-act="otro"><small>otro</small>…</button></div>
-      <div class="otro-form ${otroAbierto===r.id?'on':''}"><input inputmode="decimal" placeholder="Cantidad" data-otro="${r.id}"><button class="g" data-act="otro-ok"><small>golpe</small>Dar</button></div>
+      <div class="otro-form ${otroAbierto===r.id?'on':''}"><input inputmode="decimal" placeholder="Cantidad" data-otro="${r.id}"><select class="otro-dia" data-otro-dia="${r.id}">${opcionesDia()}</select><button class="g" data-act="otro-ok"><small>golpe</small>Dar</button></div>
       ${r.tipo==='diario'?rachaHTML(r):rachaJefeHTML(r)}
       <div class="acciones ${abierto===r.id?'on':''}">
         <button data-act="deshacer" ${r.hist&&r.hist.length?'':'disabled style="opacity:.4"'}>Deshacer último golpe</button>
@@ -817,7 +824,8 @@ function render(){
   $('caidos').innerHTML=c;
 }
 function rachaHTML(r){
-  let d='';for(let i=13;i>=0;i--){const k=claveDia(i),x=danoDe(r,k);d+=`<span class="dia ${x>=vidaDia(r,k)?'ganado':x>0?'parcial':''} ${i===0?'hoy':''}" title="${k}"></span>`}
+  const ok=k=>danoDe(r,k)>=vidaDia(r,k);
+  let d='';for(let i=13;i>=0;i--){const k=claveDia(i),x=danoDe(r,k);d+=`<span class="dia ${ok(k)?'ganado':hueco(ok,i)?'hueco':x>0?'parcial':''} ${i===0?'hoy':''}" title="${k}"></span>`}
   const n=racha(r);
   return `<div class="racha"><div class="dias">${d}</div><div class="racha-n">${forjado(r)?'<b>Hábito forjado</b>'+(n?` · racha <b>${n}</b>`:''):`Racha <b>${n}</b>/${DIAS_HABITO}`}</div></div>${enPeligro(k=>danoDe(r,k)>=vidaDia(r,k))?'<p class="riesgo">Ayer fallaste. Hoy no puedes fallar.</p>':''}`;
 }
@@ -883,7 +891,10 @@ document.addEventListener('click',e=>{
   else if(act==='sug'){const i=$('f-etiquetas');const cur=i.value.split(',').map(normEt).filter(Boolean);if(!cur.includes(b.dataset.t))cur.push(b.dataset.t);i.value=cur.join(', ');pintarSugeridas()}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.otro){e.preventDefault();darOtro(e.target.dataset.otro,e.target)}});
-function darOtro(id,el){const i=document.querySelector(`[data-otro="${id}"]`);const n=parseFloat((i.value||'').replace(',','.'));if(n>0){otroAbierto=null;golpear(id,n,el)}}
+let otroDia=0;
+function opcionesDia(){const N=['Hoy','Ayer'];let o='';for(let i=0;i<7;i++){const k=claveDia(i),[y,m,d]=k.split('-').map(Number),t=N[i]||new Date(y,m-1,d).toLocaleDateString('es-EC',{weekday:'short',day:'numeric'});o+=`<option value="${i}" ${i===otroDia?'selected':''}>${t}</option>`}return o}
+document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('[data-otro-dia]'))otroDia=+e.target.value||0});
+function darOtro(id,el){const i=document.querySelector(`[data-otro="${id}"]`);const n=parseFloat((i.value||'').replace(',','.'));if(n>0){const k=claveDia(otroDia);otroAbierto=null;otroDia=0;golpear(id,n,el,k)}}
 $('c-no').onclick=()=>{borrando=null;$('confirmar').classList.remove('on')};
 // Lo que un rival te curó hoy se devuelve al borrarlo (evita curarse con rivales de prueba)
 function curaDeHoy(r){const H=hoy();let c=0;for(const x of (r&&r.hist)||[])if(x.d===H&&x.c)c+=x.c;return Math.round(c*100)/100}
