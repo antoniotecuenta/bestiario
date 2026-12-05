@@ -112,11 +112,10 @@ h1 span{color:var(--blood2)}
 .heroe.curado{animation:curado .6s}
 @keyframes curado{0%{box-shadow:0 0 0 0 #4f9cffaa}100%{box-shadow:0 0 0 14px #4f9cff00}}
 .heroe.caido-h .sprite svg{animation:none;filter:grayscale(1) brightness(.6);transform:rotate(-90deg) translateX(-6px)}
-.heroe .quien{flex:1;min-width:0}.heroe .quien .nombre{overflow-wrap:break-word;hyphens:auto;font-size:clamp(20px,6.4vw,26px)}
-.heroe .victorias{flex:0 0 auto;align-self:flex-start;margin-top:4px;text-align:center;line-height:1}
-.heroe .victorias+.menu-btn{margin-left:0}
-.heroe .vn{display:block;font-family:'Press Start 2P',monospace;font-size:20px;color:var(--gold);text-shadow:0 2px 0 #5a3f10}
-.heroe .vt{display:block;font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin-top:6px}
+.heroe .quien{flex:1;min-width:0}.heroe .quien .nombre{overflow-wrap:normal;hyphens:none;font-size:clamp(22px,6.8vw,26px)}
+.heroe .victorias{display:flex;align-items:baseline;gap:8px;margin-top:10px;line-height:1}
+.heroe .vn{display:inline-block;font-family:'Press Start 2P',monospace;font-size:20px;color:var(--gold);text-shadow:0 2px 0 #5a3f10}
+.heroe .vt{display:inline-block;font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
 .heroe.gana .vn{animation:sube-v .7s steps(4)}
 @keyframes sube-v{0%{transform:scale(1.8);color:#fff}100%{transform:none}}
 .xp{margin-top:12px}
@@ -522,8 +521,8 @@ function heroeHTML(){
   const SB=setBatalla(),peligroH=D0(SB),D=diasBatalla(),mejor=mejorRachaDe(setBatalla()),L=nivelDe(D),base=umbral(L),sig=umbral(L+1),xp=(D-base)/(sig-base)*100;
   return `<article class="card heroe ${pct<=25?'bajo':''} ${caido?'caido-h':''} ${L>=7?'aura':''}" id="heroe-card"><div class="flash"></div>
     <div class="top"><div class="sprite">${spriteSVG(heroeSprite(L))}</div>
-      <div class="quien"><div class="nombre">${esc(h.nombre)}${caido?'<span class="ko">K.O.</span>':''}</div><div class="tipo">Nivel ${L} · ${rangoDe(L)}</div></div>
-      <div class="victorias"><span class="vn">${victoriasDe(h)}</span><span class="vt">${victoriasDe(h)===1?'victoria':'victorias'}</span></div>
+      <div class="quien"><div class="nombre">${esc(h.nombre)}${caido?'<span class="ko">K.O.</span>':''}</div><div class="tipo">Nivel ${L} · ${rangoDe(L)}</div>
+        <div class="victorias"><span class="vn">${victoriasDe(h)}</span><span class="vt">${victoriasDe(h)===1?'victoria':'victorias'}</span></div></div>
       <button class="menu-btn" data-act="heroe-editar" aria-label="Ajustes del personaje">⋯</button></div>
     <div class="vida"><div class="barra"><div class="relleno" style="width:${pct}%"></div></div>
       <div class="nums"><span>Vida <b>${Math.ceil(pct)} %</b></span><span>Meta cumplida +${CURA_META} · victoria +${CURA_VICTORIA}</span></div></div>
